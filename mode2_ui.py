@@ -15,13 +15,60 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-import ml_engine as ml
 import ml_permutation as mp
 import sbox_core as sc
 
 RESULTS_DIR = Path(__file__).parent / "results"
 RESULTS_FILE = RESULTS_DIR / "mode2_results.json"
 BEST_FILE = RESULTS_DIR / "best_sbox_mode2.json"
+POLISH_DIR = Path(__file__).parent / "results_polish"
+POLISH_FILE = POLISH_DIR / "polish_results.json"
+FINAL_FILE = POLISH_DIR / "best_sbox_final.json"
+
+NL_EXPLAIN = """
+**NL per-bit vs NL komponen — mengapa dua angka?**
+
+- **NL per-bit** (= *NL koordinat*, definisi paper): minimum NL atas **8 fungsi koordinat** $S_0(x),\\dots,S_7(x)$
+  (tiap bit output secara terpisah).
+- **NL komponen**: minimum NL atas **semua 255 fungsi komponen** $b\\cdot S(x)$, $b \\neq 0$ — termasuk XOR
+  sembarang kombinasi bit output. Penyerang bebas memilih kombinasi mana pun, jadi inilah ukuran yang relevan
+  untuk kriptanalisis linear.
+- NL per-bit tinggi **tidak menjamin** S-box aman: contoh ablasi C′ di bawah punya NL per-bit 106 tetapi NL komponen
+  hanya 102. Karena 8 koordinat hanyalah 8 dari 255 komponen, selalu NL komponen ≤ NL per-bit.
+- **LAP ditentukan oleh NL komponen terendah**: $\\text{LAP} = \\max|W|/512 = (128 - \\text{NL}_{\\text{komponen}})/256$.
+  NL komponen 104 → LAP = 24/256 = 0,09375; NL 112 (AES) → LAP = 16/256 = 0,0625.
+"""
+
+ABLATION_EXPLAIN = """
+**Membaca ablasi (D) dengan benar.** (C) dan (D) memakai fitur murah yang sama untuk menyaring kandidat swap;
+bedanya hanya *siapa yang menentukan urutan kandidat*:
+- **(C) ML** mempelajari kriteria penyaringan **dari data** — surrogate dilatih online dari hasil evaluasi exact,
+  tanpa diberi tahu fitur mana yang penting;
+- **(D) heuristik** memakai **satu kriteria yang dirancang manual** (Δcost parsial entri puncak spektrum).
+
+Hasilnya **ML ≈ D**, dan **keduanya > B (hill-climbing tanpa penyaringan) secara signifikan** (Mann–Whitney,
+p ≈ 0,002 untuk NL komponen). Ablasi **C′** — ML yang sama tetapi hanya dengan fitur 8 koordinat + SAC — **gagal**
+(Spearman ≈ 0, hasil sama dengan B). Kesimpulan: keuntungan utama berasal dari **penyaringan kandidat dengan fitur
+murah yang informatif**; **kualitas fitur menentukan**. ML berguna karena menemukan pembobotan fitur yang setara
+dengan kriteria rancangan manusia secara otomatis, bukan karena ML lebih pintar dari kriteria itu.
+"""
+
+LIMITS_EXPLAIN = """
+**Batas teoretis & literatur**
+
+- **NL 112** untuk S-box 8×8 bijektif hanya diketahui dari **konstruksi aljabar** — fungsi invers di GF(2⁸)
+  (seperti AES) [REF]. Konstruksi itu memakai polinomial irreducible, yang **dilarang** di tugas ini.
+- Batas atas teoretis NL fungsi 8-bit adalah 120 (fungsi bent, tidak seimbang sehingga tidak bisa jadi
+  komponen permutasi); untuk permutasi 8-bit belum diketahui ada yang melebihi 112 [REF].
+- **Permutasi acak** hampir selalu ber-NL ≤ 98 [REF] — sesuai hasil random search di sini (98 di semua seed).
+- **Metode heuristik** (hill-climbing, simulated annealing, algoritma genetik, dll.) pada ruang permutasi umumnya
+  menargetkan / melaporkan **NL 104** [REF]; NL 106 jarang dan butuh pencarian jauh lebih mahal [REF].
+- Sweep anggaran 4.000–10.000 dan simulated annealing (lihat `CATATAN_EKSPERIMEN.md`) konsisten berhenti di NL 104,
+  sehingga fokus pengembangan dipindah ke **pemolesan** kriteria lain (DU, LAP, BIC, SAC, fixed point) dengan
+  syarat NL ≥ 104.
+
+*[REF] = sitasi yang perlu diisi.*
+"""
 
 
 # ----------------------------------------------------------------------------
@@ -37,12 +84,6 @@ def load_saved() -> dict | None:
     if not RESULTS_FILE.exists():
         return None
     return _load_json(str(RESULTS_FILE), RESULTS_FILE.stat().st_mtime)
-
-
-@st.cache_data(show_spinner=False)
-def _mode1_fallback(c: int) -> list[int]:
-    _, s = ml.mode1_reference_sbox(0, n_data=800, n_screen=5000, c=c)
-    return s.astype(int).tolist()
 
 
 def _curves(res: dict) -> pd.DataFrame:
@@ -204,35 +245,129 @@ def render_best(res: dict, key: str, c_const: int, helpers: dict[str, Callable[.
         st.altair_chart(helpers["heatmap"](full["_bicsac_matrix"], "Matriks BIC-SAC S-box Mode 2"), width="stretch")
 
     st.subheader("Tabel perbandingan akhir")
+    render_final_table(res, c_const, helpers, best)
+
+
+def _load_polish() -> tuple[dict | None, dict | None]:
+    if not (POLISH_FILE.exists() and FINAL_FILE.exists()):
+        return None, None
+    return (_load_json(str(POLISH_FILE), POLISH_FILE.stat().st_mtime),
+            _load_json(str(FINAL_FILE), FINAL_FILE.stat().st_mtime))
+
+
+def render_final_table(res: dict, c_const: int, helpers: dict[str, Callable[..., Any]], best: dict) -> None:
+    """Tabel akhir dengan dua kelompok: berbasis polynomial vs tanpa polynomial."""
     saes = sc.construct_sbox(sc.rows_to_matrix(sc.K_AES_ROWS), c_const)
     s44 = sc.construct_sbox(sc.rows_to_matrix(sc.K44_ROWS), c_const)
+    poly = [("AES S-box", saes), ("S-box44 (paper)", s44)]
     if "search" in st.session_state:
         out = st.session_state["search"][0]
         Kb = out["matrices"][int(np.argmin(out["true"][:, 2]))]
-        s_m1, m1_src = sc.construct_sbox(Kb, c_const), "dari menu 3 (sesi ini)"
+        poly.append(("S-box Mode 1 — ML-affine (menu 3, sesi ini)", sc.construct_sbox(Kb, c_const)))
     elif res.get("mode1") and c_const == sc.C_AES:
-        s_m1, m1_src = np.array(res["mode1"]["sbox"], dtype=np.uint8), "dari run_experiment.py"
-    else:
-        with st.spinner("Membangun S-box Mode 1 pembanding (Ridge, fitur struktur baris)..."):
-            s_m1, m1_src = np.array(_mode1_fallback(c_const), dtype=np.uint8), "dibangun otomatis"
-    rows = [("AES S-box", saes, "Ya (invers GF(2⁸))"), ("S-box44 (paper)", s44, "Ya (invers GF(2⁸))"),
-            (f"S-box Mode 1 — ML-affine ({m1_src})", s_m1, "Ya (invers GF(2⁸))"),
-            (f"S-box Mode 2 — ML-permutasi ({best['method'][3:]})", s, "Tidak (hasil pencarian)")]
+        poly.append(("S-box Mode 1 — ML-affine", np.array(res["mode1"]["sbox"], dtype=np.uint8)))
+    free = []
     for prefix, label in (("A.", "Random search (terbaik)"), ("B.", "Hill-climbing tanpa ML (terbaik)")):
         b = _best_of(res, prefix)
         if b:
-            rows.append((label, np.array(b["best_sbox"], dtype=np.uint8), "Tidak (hasil pencarian)"))
-    final = []
-    for name, sb, guaranteed in rows:
-        r = helpers["full_eval"](tuple(int(v) for v in sb))
-        final.append({"S-box": name, "NL komponen": r["NL_comp"], "NL koordinat": r["NL"], "BIC-NL": r["BIC-NL"],
-                      "DU": r["DU"], "DAP": round(r["DAP"], 6), "LAP": round(r["LAP"], 6),
-                      "SAC": round(r["SAC"], 5), "BIC-SAC": round(r["BIC-SAC"], 5),
-                      "Fixed point": r["fixed_points"], "Nilai dijamin konstruksi?": guaranteed})
-    st.dataframe(pd.DataFrame(final), hide_index=True, width="stretch")
-    st.caption("Nilai 112 / DU 4 pada tiga baris pertama berasal dari sifat aljabar fungsi invers GF(2⁸) — "
-               "sama untuk matriks affine invertible mana pun. Baris Mode 2 / random / hill-climbing "
-               "adalah hasil pencarian murni pada ruang permutasi (256! kemungkinan).")
+            free.append((label, np.array(b["best_sbox"], dtype=np.uint8)))
+    free.append((f"ML terbaik (C) — {best['method'][3:]}", np.array(best["best_sbox"], dtype=np.uint8)))
+    d = _best_of(res, "D.")
+    if d:
+        free.append(("Heuristik (D) terbaik", np.array(d["best_sbox"], dtype=np.uint8)))
+    _, final = _load_polish()
+    if final:
+        free.append(("⭐ S-box final setelah pemolesan", np.array(final["sbox"], dtype=np.uint8)))
+    rows = []
+    for group, items in (("Berbasis irreducible polynomial (pembanding)", poly), ("Tanpa polynomial", free)):
+        for name, sb in items:
+            r = helpers["full_eval"](tuple(int(v) for v in sb))
+            rows.append({"Kelompok": group, "S-box": name, "NL komponen": r["NL_comp"], "NL per-bit": r["NL"],
+                         "BIC-NL": r["BIC-NL"], "LAP": round(r["LAP"], 5), "DU / DAP": f"{r['DU']} / {r['DAP']:.5f}",
+                         "SAC": round(r["SAC"], 5), "BIC-SAC": round(r["BIC-SAC"], 5), "SV (Eq. 20)": round(r["SV"], 4),
+                         "Fixed point": f"{r['fixed_points']} / {r['opposite_fixed_points']}"})
+    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+    st.caption("Fixed point = fixed / opposite fixed point. NL per-bit = min 8 fungsi koordinat (definisi paper); "
+               "NL komponen = min 255 fungsi b·S(x). LAP = (128 − NL komponen)/256. Kelompok pertama memperoleh "
+               "NL 112 / DU 4 dari sifat aljabar invers GF(2⁸); kelompok kedua adalah hasil pencarian murni pada "
+               "ruang permutasi tanpa polinomial. Baris ⭐ berasal dari tahap pemolesan dengan anggaran terpisah.")
+
+
+def render_polish(helpers: dict[str, Callable[..., Any]]) -> None:
+    """Hasil run_polish.py: sebelum vs sesudah untuk tiap seed + S-box final."""
+    st.markdown("""
+**Tahap pemolesan** mengambil S-box NL komponen 104 terbaik dari tiap seed lalu memperbaiki kriteria lain dengan
+**syarat keras NL komponen ≥ 104** dan bijektif. Tujuan leksikografis: DU ↓ → #entri DDT = DU ↓ → LAP / #|W| maks ↓
+→ NL per-bit ↑ → BIC-NL ↑ → fixed point ↓ → |SAC−0,5| + |BIC-SAC−0,5| ↓. Fixed point sisa dihapus di tahap akhir
+dengan translasi output $S'(x) = S(x) \\oplus c$.
+Pencarian: *iterated local search* — tiap langkah memeriksa **seluruh 32.640 swap** dengan delta exact
+(inkremental), mengambil perbaikan terbaik, dan saat optimum lokal melakukan perturbasi kecil dari S-box terbaik.
+""")
+    st.warning("Ini **post-processing dengan anggaran terpisah**, BUKAN bagian perbandingan anggaran-sama A/B/C/D. "
+               "Jangan mencampur angka di tab ini dengan tabel A/B/C/D.")
+    pol, final = _load_polish()
+    if not pol:
+        st.info("Belum ada hasil. Jalankan `python run_polish.py --seeds 0 1 2 3 4 --steps 1800 --jobs 8`.")
+        return
+    m, cfg = pol["meta"], pol["config"]
+    st.caption(f"Dari `results_polish/` — dibuat {m['created']}, total {m['elapsed_s'] / 60:.1f} menit "
+               f"({m['jobs']} proses). {cfg['steps']} langkah/job, kick ≤ {cfg['kick']}, p_side = {cfg['p_side']}. "
+               f"{pol['n_inputs_available']} S-box NL ≥ {cfg['nl_min']} tersedia sebagai input.")
+    rows = []
+    for e in pol["entries"]:
+        b, a, kb, ka = e["metrics_before"], e["metrics_after"], e["key_before"], e["key_after"]
+        arrow = lambda x, y, f="{}": f"{f.format(x)} → {f.format(y)}"  # noqa: E731
+        rows.append({
+            "Seed": e["seed"], "NL komponen": arrow(b["NL_comp"], a["NL_comp"]),
+            "NL per-bit": arrow(b["NL_coord"], a["NL_coord"]), "BIC-NL": arrow(b["BIC-NL"], a["BIC-NL"]),
+            "DU": arrow(b["DU"], a["DU"]), "#DDT = DU": arrow(kb[1], ka[1]),
+            "LAP": arrow(b["LAP"], a["LAP"], "{:.4f}"), "SAC": arrow(b["SAC"], a["SAC"], "{:.4f}"),
+            "BIC-SAC": arrow(b["BIC-SAC"], a["BIC-SAC"], "{:.4f}"), "SV": arrow(b["SV"], a["SV"], "{:.3f}"),
+            "Fixed / opp.": f"{b['fixed_points']}/{b['opposite_fixed_points']} → {a['fixed_points']}/{a['opposite_fixed_points']}",
+            "Derajat aljabar": arrow(b["alg_degree_min_component"], a["alg_degree_min_component"]),
+            "c (translasi)": e.get("translation_c", 0),
+            "Langkah": e["search"]["steps"], "Optimum lokal": e["search"]["local_optima"],
+            "Waktu (menit)": round(e["search"]["elapsed_s"] / 60, 1),
+        })
+    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+    n6 = sum(e["metrics_after"]["DU"] <= 6 for e in pol["entries"])
+    st.caption(f"DU ≤ 6 tercapai pada {n6} dari {len(pol['entries'])} seed. Derajat aljabar = minimum atas 255 fungsi "
+               "komponen. SV (Eq. 20 paper) memakai NL per-bit. Tahap akhir: translasi output S(x) ⊕ c untuk "
+               "menghapus fixed point — hanya XOR konstanta, sehingga DDT, |W|, NL, LAP, BIC, SAC, BIC-SAC, dan "
+               "derajat aljabar tidak berubah (diverifikasi saat run).")
+
+    st.subheader("S-box final")
+    s = np.array(final["sbox"], dtype=np.uint8)
+    assert sc.is_bijective(s)
+    fm = final["metrics"]
+    c1, c2 = st.columns([3, 2])
+    with c1:
+        hexmode = st.toggle("Tampilkan heksadesimal", key="polish_hex")
+        st.dataframe(helpers["sbox_df"](s, hexmode), width="stretch", height=600)
+        d1, d2 = st.columns(2)
+        d1.download_button("⬇️ Unduh S-box final (.txt)", helpers["sbox_download"](s, "S-box final Mode 2 (dipoles)"),
+                           file_name="sbox_final_mode2.txt", key="polish_dl")
+        d2.download_button("⬇️ Unduh S-box final + metrik (.json)", json.dumps(final, indent=1),
+                           file_name="best_sbox_final.json", key="polish_dlj")
+    with c2:
+        st.dataframe(pd.DataFrame([
+            ("Bijektif", "Ya" if fm["bijective"] else "Tidak"),
+            ("NL komponen (min 255 fungsi)", fm["NL_comp"]),
+            ("NL per-bit (min 8 koordinat)", f"{fm['NL_coord']}  (per bit: {fm['NL_per_bit']})"),
+            ("BIC-NL", fm["BIC-NL"]),
+            ("DU / DAP", f"{fm['DU']} / {fm['DAP']:.6f}  (#entri DDT = DU: {fm['n_DDT_eq_DU']})"),
+            ("LAP", f"{fm['LAP']:.6f}"),
+            ("SAC (mean / max dev)", f"{fm['SAC']:.5f} / {fm['SAC_maxdev']:.5f}"),
+            ("BIC-SAC", f"{fm['BIC-SAC']:.5f}"),
+            ("SV (Eq. 20)", f"{fm['SV']:.4f}"),
+            ("Fixed point / opposite", f"{fm['fixed_points']} / {fm['opposite_fixed_points']}"),
+            ("Derajat aljabar (min komponen)", fm["alg_degree_min_component"]),
+            ("Cara pemilihan", final.get("selection", "terbaik leksikografis")),
+            ("Asal (seed, input)", f"seed {final['seed']}; " + ", ".join(
+                f"{x['folder']}/{x['method'][:2]}" for x in final["input_sources"][:3])),
+        ], columns=["Kriteria", "Nilai"]).astype(str), hide_index=True, width="stretch")
+        full = helpers["full_eval"](tuple(int(v) for v in s))
+        st.altair_chart(helpers["heatmap"](full["_sac_matrix"], "Matriks SAC S-box final"), width="stretch")
 
 
 # ----------------------------------------------------------------------------
@@ -281,7 +416,8 @@ tanpa ML — untuk menguji apakah ML memberi nilai lebih dari aturan sederhana.
 """)
 
     saved = load_saved()
-    tabs = st.tabs(["📊 Hasil eksperimen offline", "▶️ Demo live", "🏆 S-box terbaik & perbandingan akhir"])
+    tabs = st.tabs(["📊 Hasil eksperimen offline", "▶️ Demo live", "✨ Pemolesan (post-processing)",
+                    "🏆 S-box terbaik & perbandingan akhir"])
 
     with tabs[0]:
         if saved:
@@ -289,6 +425,12 @@ tanpa ML — untuk menguji apakah ML memberi nilai lebih dari aturan sederhana.
             st.caption(f"Dari `results/mode2_results.json` — dibuat {m.get('created', '?')}, "
                        f"total {m.get('elapsed_s', 0) / 60:.1f} menit ({m.get('jobs', '?')} proses paralel).")
             render_result(saved, "saved")
+            with st.expander("📖 NL per-bit vs NL komponen", expanded=True):
+                st.markdown(NL_EXPLAIN)
+            with st.expander("📖 Ablasi (D) & (C′): apa kontribusi ML?", expanded=True):
+                st.markdown(ABLATION_EXPLAIN)
+            with st.expander("📖 Batas teoretis & literatur"):
+                st.markdown(LIMITS_EXPLAIN)
         else:
             st.info("Belum ada hasil tersimpan. Jalankan di komputer sendiri:\n\n"
                     "`python run_experiment.py --budget 20000 --seeds 0 1 2 3 4 --jobs 8`\n\n"
@@ -335,6 +477,9 @@ tanpa ML — untuk menguji apakah ML memberi nilai lebih dari aturan sederhana.
             render_result(live, "live")
 
     with tabs[2]:
+        render_polish(helpers)
+
+    with tabs[3]:
         sources = {}
         if st.session_state.get("mode2_live"):
             sources["Demo live (sesi ini)"] = st.session_state["mode2_live"]

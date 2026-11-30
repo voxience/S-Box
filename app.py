@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
+import demo_ui
 import ml_engine as ml
 import mode2_ui
 import sbox_core as sc
@@ -132,6 +133,8 @@ page = st.sidebar.radio("Menu", [
     "3. Konstruksi S-box dengan Machine Learning",
     "4. Uji S-box Sendiri",
     "5. Mode 2 — Konstruksi Permutasi Berpandu ML",
+    "6. Demo Teks (SPN-Sbox)",
+    "7. Demo Gambar (SPN-Sbox)",
     "Tentang",
 ])
 st.sidebar.markdown("---")
@@ -142,7 +145,8 @@ except ValueError:
     C_CONST = sc.C_AES
     st.sidebar.error("Hex tidak valid, memakai 63.")
 st.sidebar.caption(f"C = {C_CONST} = {C_CONST:08b}b")
-st.sidebar.caption("Polinomial irreducible: x⁸ + x⁴ + x³ + x + 1 (0x11B)")
+st.sidebar.caption("Polinomial irreducible x⁸ + x⁴ + x³ + x + 1 (0x11B) hanya dipakai menu 1–3 (Mode 1, "
+                   "metode paper) dan S-box pembanding. Mode 2 & cipher demo SPN-Sbox tidak memakainya.")
 
 
 # ============================================================================
@@ -417,6 +421,16 @@ elif page.startswith("5"):
 
 
 # ============================================================================
+# 6 & 7. Demo enkripsi (SPN-Sbox)
+# ============================================================================
+elif page.startswith("6"):
+    demo_ui.render_text()
+
+elif page.startswith("7"):
+    demo_ui.render_image()
+
+
+# ============================================================================
 # Tentang
 # ============================================================================
 else:
@@ -441,7 +455,17 @@ else:
 **Catatan:** SAC dan BIC-SAC yang dilaporkan adalah *rata-rata* matriks. Rata-rata 0,5 tidak berarti
 setiap entri bernilai 0,5 — lihat heatmap untuk sebaran per-entri.
 
+**NL per-bit vs NL komponen:** NL per-bit (definisi paper) hanya melihat 8 fungsi koordinat; NL komponen melihat
+semua 255 kombinasi linear bit output, sehingga NL komponen ≤ NL per-bit. LAP ditentukan oleh NL komponen terendah:
+LAP = (128 − NL komponen)/256. NL per-bit tinggi tidak menjamin S-box tahan kriptanalisis linear.
+
 **Modul:** `sbox_core.py` (GF(2⁸), konstruksi, pengujian), `ml_engine.py` (Mode 1: dataset, fitur, model,
 pencarian matriks affine), `ml_permutation.py` (Mode 2: permutasi + optimasi berpandu surrogate ML),
-`mode2_ui.py` (halaman Mode 2), `run_experiment.py` (eksperimen offline Mode 2), `app.py` (antarmuka Streamlit).
+`polish.py` (pemolesan S-box Mode 2, syarat NL ≥ 104), `sbox_cipher.py` (cipher demo SPN-Sbox tanpa GF(2⁸)),
+`mode2_ui.py` / `demo_ui.py` (halaman Mode 2 & demo), `run_experiment.py` / `run_polish.py` (eksperimen offline),
+`app.py` (antarmuka Streamlit).
+
+**Catatan GF(2⁸):** polinomial irreducible hanya dipakai di Mode 1 (reproduksi paper) dan untuk membangun S-box
+pembanding (AES, S-box44). Jalur konstruksi Mode 2, pemolesan, dan cipher SPN-Sbox diuji bebas GF(2⁸) oleh
+`tests/test_no_polynomial.py`.
 """)

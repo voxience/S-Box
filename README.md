@@ -11,7 +11,12 @@ Aplikasi punya **dua mode**:
 
 - **Mode 1 (ML-affine, metode paper):** `B(X) = K·X⁻¹ + C` di GF(2⁸); ML memprediksi SAC/BIC-SAC dari matriks affine.
 - **Mode 2 (ML-permutasi, baru):** S-box dibangun dari **permutasi acak** dan dioptimasi dengan hill-climbing
-  yang dipandu *surrogate model* ML. Tidak memakai invers GF(2⁸), matriks affine, atau S-box AES.
+  yang dipandu *surrogate model* ML, lalu **dipoles** (post-processing) dengan syarat NL komponen ≥ 104.
+  Tidak memakai invers GF(2⁸), matriks affine, atau S-box AES.
+- **Demo enkripsi (SPN-Sbox):** cipher blok demonstrasi berbasis S-box usulan untuk teks & gambar, tanpa
+  aritmetika GF(2⁸) sama sekali (termasuk tanpa MixColumns AES).
+
+Ringkasan angka final untuk presentasi: [`RINGKASAN_HASIL.md`](RINGKASAN_HASIL.md).
 
 ## Isi aplikasi
 
@@ -21,19 +26,29 @@ Aplikasi punya **dua mode**:
 | 2. Eksplorasi Affine Sirkulan | Metode paper: 256 matriks sirkulan → 128 valid → K44 terbaik (S = 0,00155) |
 | 3. Konstruksi S-box dengan ML | Mode 1: dataset → latih KNN/RF/Ridge → saring ribuan kandidat → uji penuh top-k → bandingkan |
 | 4. Uji S-box Sendiri | Tempel/unggah 256 nilai, langsung diuji (termasuk NL komponen & DU) |
-| 5. Mode 2 — Konstruksi Permutasi Berpandu ML | Hasil eksperimen offline, demo live, S-box terbaik, tabel perbandingan akhir |
+| 5. Mode 2 — Konstruksi Permutasi Berpandu ML | Hasil eksperimen offline, demo live, pemolesan, S-box final, tabel perbandingan akhir berkelompok |
+| 6. Demo Teks (SPN-Sbox) | Enkripsi/dekripsi teks (ECB/CBC), ciphertext hex & base64, uji avalanche plaintext & kunci antar S-box dan vs jumlah ronde |
+| 7. Demo Gambar (SPN-Sbox) | Enkripsi citra (contoh prosedural / unggah), ECB vs CBC, histogram, entropi, korelasi H/V/D, NPCR & UACI, perbandingan antar S-box vs ronde |
 
 ## Struktur file
 
 ```
-app.py              # antarmuka Streamlit (menu 1–4, Tentang) + memanggil mode2_ui
-mode2_ui.py         # halaman menu 5 (Mode 2)
+app.py              # antarmuka Streamlit (menu 1–4, Tentang) + memanggil mode2_ui & demo_ui
+mode2_ui.py         # halaman menu 5 (Mode 2, termasuk tab pemolesan & tabel akhir berkelompok)
+demo_ui.py          # halaman menu 6 & 7 (demo teks & gambar dengan SPN-Sbox)
 sbox_core.py        # GF(2^8), invers, affine, uji NL/SAC/BIC/LAP/DAP + evaluasi exact tervektorisasi
 ml_engine.py        # Mode 1: dataset, fitur, model ML, pencarian matriks affine
 ml_permutation.py   # Mode 2: cost WHS, fitur murah, surrogate, hill-climbing, eksperimen pembanding
+polish.py           # Mode 2: pemolesan S-box NL 104 (iterated local search, delta exact inkremental)
+sbox_cipher.py      # SPN-Sbox: cipher demo berbasis S-box (tanpa GF(2^8)), ECB/CBC, PKCS#7, avalanche
 run_experiment.py   # eksperimen offline Mode 2 (paralel) -> results/*.json
-results/            # mode2_results.json, best_sbox_mode2.json (dibaca aplikasi)
-requirements.txt
+run_polish.py       # pemolesan offline (paralel) -> results_polish/*.json
+results/            # HASIL RESMI Mode 2 (anggaran 6.000) — jangan ditimpa
+results_b*/         # sweep anggaran & annealing (lihat CATATAN_EKSPERIMEN.md)
+results_polish/     # polish_results.json, best_sbox_final.json (dibaca aplikasi)
+tests/              # pytest: anti-polynomial, cipher (round-trip, difusi, KAT), pemolesan, semua menu
+requirements.txt    # dependency aplikasi (Streamlit Cloud)
+requirements-dev.txt# + pytest
 ```
 
 ## Menjalankan di komputer sendiri
@@ -45,12 +60,19 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
+Test (±1–2 menit):
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest tests -q
+```
+
 ## Upload ke Streamlit Community Cloud
 
 1. Buat repository baru di GitHub (boleh public), lalu upload semua file di atas **termasuk folder `results/`**.
    ```bash
-   git add app.py mode2_ui.py sbox_core.py ml_engine.py ml_permutation.py run_experiment.py \
-           requirements.txt README.md results/
+   git add app.py mode2_ui.py demo_ui.py sbox_core.py ml_engine.py ml_permutation.py polish.py \
+           sbox_cipher.py run_experiment.py run_polish.py requirements.txt README.md results/ results_polish/
    git commit -m "S-box ML constructor + Mode 2"
    git push
    ```
@@ -167,16 +189,34 @@ Dijalankan 2026-11-25 12:06:06: **anggaran 6.000 evaluasi exact per run, 5 seed 
 BIC-NL = 104, DU = 8 (DAP = 0.03125), LAP = 0.09375, SAC = 0.50000,
 BIC-SAC = 0.50028, fixed point = 3, bijektif ✅.
 
-### Perbandingan akhir
+### NL per-bit vs NL komponen
 
-| S-box | NL komponen | NL koordinat | BIC-NL | DU | LAP | Nilai dijamin konstruksi? |
-|---|---|---|---|---|---|---|
-| AES | 112 | 112 | 112 | 4 | 0,0625 | Ya (invers GF(2⁸)) |
-| S-box44 (paper) | 112 | 112 | 112 | 4 | 0,0625 | Ya (invers GF(2⁸)) |
-| S-box Mode 1 (ML-affine) | 112 | 112 | 112 | 4 | 0,0625 | Ya (invers GF(2⁸)) |
-| **S-box Mode 2 (ML-permutasi)** | **104** | **104** | **104** | **8** | **0,0938** | Tidak — hasil pencarian |
-| Random search (terbaik) | 98 | 100 | 98 | 10 | 0,1172 | Tidak |
-| Hill-climbing tanpa ML (terbaik) | 102 | 104 | 102 | 8 | 0,1016 | Tidak |
+- **NL per-bit** (= NL koordinat, definisi paper): minimum NL atas **8 fungsi koordinat** (tiap bit output).
+- **NL komponen**: minimum NL atas **semua 255 fungsi komponen** b·S(x), b ≠ 0 (semua kombinasi XOR bit output).
+  Penyerang bebas memilih kombinasi mana pun, jadi inilah ukuran yang relevan untuk kriptanalisis linear.
+- Selalu NL komponen ≤ NL per-bit, dan NL per-bit tinggi **tidak menjamin** aman: ablasi C′ punya NL per-bit 106
+  tetapi NL komponen hanya 102.
+- **LAP ditentukan oleh NL komponen terendah**: LAP = max|W|/512 = (128 − NL_komponen)/256.
+  NL komponen 104 → LAP = 0,09375; NL 112 (AES) → LAP = 0,0625.
+
+### Perbandingan akhir (berkelompok)
+
+Nilai = S-box terbaik (leksikografis) dari hasil resmi `results/` (anggaran 6.000, 5 seed), ditambah S-box final
+hasil pemolesan (anggaran terpisah — lihat bagian berikut). Fixed point = fixed / opposite fixed point.
+SV = Eq. 20 paper (memakai NL per-bit).
+
+| Kelompok | S-box | NL komponen | NL per-bit | BIC-NL | LAP | DU / DAP | SAC | BIC-SAC | SV | Fixed point |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Berbasis irreducible polynomial | AES | 112 | 112 | 112 | 0,0625 | 4 / 0,0156 | 0,50488 | 0,50460 | 16,0095 | 0 / 0 |
+| Berbasis irreducible polynomial | S-box44 (paper) | 112 | 112 | 112 | 0,0625 | 4 / 0,0156 | 0,50073 | 0,50237 | 16,0031 | 1 / 2 |
+| Tanpa polynomial | Random search (terbaik) | 98 | 100 | 98 | 0,1172 | 10 / 0,0391 | 0,49878 | 0,50007 | 42,0013 | 1 / 0 |
+| Tanpa polynomial | Hill-climbing tanpa ML (terbaik) | 102 | 104 | 102 | 0,1016 | 8 / 0,0313 | 0,50073 | 0,50077 | 34,0015 | 2 / 0 |
+| Tanpa polynomial | ML terbaik (C, Ridge, seed 3) | 104 | 104 | 104 | 0,0938 | 8 / 0,0313 | 0,50000 | 0,50028 | 32,0003 | 3 / 0 |
+| Tanpa polynomial | Heuristik terbaik (D, seed 0) | 104 | 104 | 104 | 0,0938 | 8 / 0,0313 | 0,50146 | 0,50077 | 32,0022 | 0 / 0 |
+| Tanpa polynomial | **S-box final setelah pemolesan** | **104** | **106** | **104** | **0,0938** | **6 / 0,0234** | 0,50879 | 0,50265 | **30,0114** | **0 / 0** |
+
+Kelompok pertama memperoleh NL 112 / DU 4 dari sifat aljabar fungsi invers GF(2⁸) — sama untuk matriks affine
+invertible mana pun (termasuk Mode 1). Kelompok kedua adalah hasil pencarian murni pada ruang permutasi.
 
 ### Interpretasi (jujur)
 1. **ML-guided (C) konsisten lebih baik daripada hill-climbing tanpa ML (B) pada anggaran evaluasi exact yang sama**:
@@ -184,14 +224,164 @@ BIC-SAC = 0.50028, fixed point = 3, bijektif ✅.
    ±3× lebih cepat (≈ 320 vs ≈ 1.040 evaluasi). (B) macet di optimum lokal: hanya ±0,04% swap acak yang masih
    memperbaiki cost, sedangkan top-m pilihan surrogate memperbaiki ±30× lebih sering.
 2. **Surrogate benar-benar memprediksi**: Spearman 0,76–0,96 dan precision@top-10 0,61–0,77 (acak: 0,03).
-3. **Pilihan fitur menentukan**: dengan fitur 8 koordinat saja (C′) Spearman ≈ 0,02 — setara acak — dan hasilnya
-   sama dengan (B). Satu swap mengubah 128 fungsi komponen; 8 koordinat hanya melihat ±4 di antaranya.
-4. **Ablasi (D)**: penyaringan dengan satu fitur buatan tangan (Δcost parsial entri puncak) tanpa ML mencapai hasil
-   yang sama (NL 104). Jadi keuntungan utama berasal dari *penyaringan kandidat dengan fitur murah yang informatif*;
-   ML (terutama Ridge, Spearman ≈ heuristik) mempelajari bobot kombinasi fitur tersebut secara otomatis dan online
-   tanpa diberi tahu fitur mana yang penting. KNN dan RF sedikit di bawah heuristik dalam akurasi peringkat.
-5. **NL 104 < 112**: angka 112 milik AES adalah hasil konstruksi aljabar. Literatur heuristik untuk permutasi 8×8
-   umumnya melaporkan NL 104–106; anggaran lebih besar (`--budget 20000`) bisa dicoba untuk mengejar 106.
+3. **Ablasi D — ML vs kriteria rancangan manual.** (C) dan (D) memakai fitur murah yang sama; bedanya hanya siapa
+   yang menentukan urutan kandidat. **ML mempelajari kriteria penyaringan dari data** (surrogate dilatih online dari
+   evaluasi exact, tanpa diberi tahu fitur mana yang penting), sedangkan **D adalah satu kriteria yang dirancang
+   manual** (Δcost parsial entri puncak spektrum). Hasilnya **ML ≈ D, dan keduanya > B secara signifikan**
+   (p = 0,002). Jadi keuntungan utama berasal dari *penyaringan kandidat dengan fitur murah yang informatif*; ML
+   berguna karena menemukan pembobotan yang setara dengan kriteria rancangan manusia secara otomatis.
+4. **Kualitas fitur menentukan**: C′ (ML yang sama, fitur 8 koordinat + SAC saja) **gagal** — Spearman ≈ 0,02,
+   setara acak, hasil sama dengan B. Satu swap mengubah 128 fungsi komponen; 8 koordinat hanya melihat ±4 di antaranya.
+5. **NL 104 adalah batas praktis metode ini**: sweep anggaran 4.000–10.000 dan simulated annealing semuanya berhenti
+   di NL 104 (`CATATAN_EKSPERIMEN.md`). Fokus dipindah ke pemolesan kriteria lain dengan syarat NL ≥ 104.
 6. Catatan biaya: untuk cost WHS saja sebenarnya ada pembaruan inkremental exact; anggaran di sini dihitung dalam
    evaluasi *penuh* (termasuk DDT, LAT, SAC, BIC) karena semua metrik itu dipakai dalam skor leksikografis.
 
+### Batas teoretis & literatur
+
+- **NL 112** untuk S-box 8×8 bijektif hanya diketahui dari **konstruksi aljabar** — fungsi invers di GF(2⁸)
+  (seperti AES) [REF]. Konstruksi itu memakai polinomial irreducible, yang **dilarang** untuk metode usulan di tugas ini.
+- Batas atas NL fungsi Boolean 8-variabel adalah 120 (fungsi bent, tidak seimbang sehingga tidak bisa menjadi
+  komponen permutasi); untuk permutasi 8-bit belum diketahui ada yang melebihi 112 [REF].
+- **Permutasi acak** jarang ber-NL > 98 [REF] — sesuai hasil random search (98 di semua seed).
+- **Metode heuristik** pada ruang permutasi (hill-climbing, simulated annealing, algoritma genetik, dll.) umumnya
+  menargetkan / melaporkan **NL 104** [REF]; NL 106 jarang dan butuh pencarian jauh lebih mahal [REF].
+
+*[REF] = sitasi yang perlu diisi.*
+
+## Mode 2 — Tahap pemolesan (post-processing)
+
+> **Anggaran terpisah — BUKAN bagian perbandingan anggaran-sama A/B/C/D.** Angka di bagian ini jangan dicampur
+> dengan tabel A/B/C/D di atas. Tidak memakai GF(2⁸) / polinomial; operatornya tetap swap (selalu bijektif).
+
+**Input:** S-box terbaik tiap run (NL komponen ≥ 104) dari `results/` dan `results_b*/` — 75 S-box berbeda; untuk
+tiap seed 0–4 diambil satu input terbaik menurut kunci pemolesan.
+
+**Syarat keras:** NL komponen ≥ 104 dan bijektif. **Tujuan leksikografis** (`polish.polish_key`):
+DU ↓ → #entri DDT bernilai DU ↓ → max|W| (LAP) ↓ → #entri |W| = maks ↓ → NL per-bit ↑ → BIC-NL ↑ →
+fixed + opposite fixed point ↓ → (#|W| = maks di koordinat / pasangan) → |SAC−0,5| + |BIC-SAC−0,5| ↓ → SAC max dev ↓.
+Fixed point ditaruh sebelum SAC karena SAC bernilai kontinu sehingga hampir tidak pernah seri.
+
+**Pencarian — iterated local search dengan delta exact:**
+- Tiap langkah menghitung kunci baru untuk **seluruh 32.640 swap** secara inkremental dan exact (delta DDT, delta
+  entri Walsh di sekitar puncak, delta SAC/BIC-SAC, fixed point; ±0,4 s per langkah). Kunci inkremental diuji
+  identik dengan evaluasi penuh (`tests/test_polish.py`); setiap swap yang diterima tetap diverifikasi dengan
+  evaluasi penuh dari nol.
+- Swap terbaik diambil bila memperbaiki; bila tidak ada, S-box itu **optimum lokal yang pasti** → kembali ke S-box
+  terbaik lalu perturbasi 1–3 swap acak yang menjaga NL ≥ 104 (DU boleh naik sementara).
+- Alasan desain: pada S-box DU 6, **tidak ada satu pun dari 32.640 swap** yang menjaga DU ≤ 6 dan NL ≥ 104 sekaligus
+  (diperiksa exhaustive), jadi perbaikan lanjutan hanya mungkin lewat naik-turun antar basin.
+- **Tanpa surrogate ML** di tahap ini: kunci kandidat sudah exact dan murah, sehingga prediksi tidak diperlukan —
+  sejalan dengan temuan ablasi D.
+- **Tahap akhir:** translasi output S'(x) = S(x) ⊕ c untuk menghapus fixed point. Hanya XOR konstanta, jadi DDT,
+  |W|, NL, LAP, BIC-NL, SAC, BIC-SAC, dan derajat aljabar tidak berubah (diverifikasi di `run_polish.finalize`).
+
+```bash
+python run_polish.py --seeds 0 1 2 3 4 --steps 1800 --time-limit 1500 --jobs 8   # setting hasil di bawah (25 menit)
+python run_polish.py --refinalize                                                # ulang tahap akhir saja
+```
+
+**Hasil** (2026-11-30, i7-1360P, 5 job paralel, batas 1.500 s/job — tercapai sebelum 1.800 langkah):
+
+| Seed | Asal input | NL komp. | NL per-bit | BIC-NL | DU | #DDT = DU | LAP | SAC | BIC-SAC | SV | Fixed / opp. | Derajat | Langkah | Optimum lokal |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | b4000_T0.01, C Ridge | 104 → 104 | 104 → 104 | 104 → 104 | **8 → 6** | 9 → 475 | 0,0938 → 0,0938 | 0,5029 → 0,5063 | 0,5082 → 0,5069 | 32,01 → 32,01 | 4/0 → 0/0 | 6 → 7 | 1.351 | 440 |
+| 1 ⭐ | b10000, C KNN | 104 → 104 | 104 → **106** | 104 → 104 | **8 → 6** | 7 → 452 | 0,0938 → 0,0938 | 0,5059 → 0,5088 | 0,5026 → 0,5027 | 32,01 → **30,01** | 3/0 → 0/0 | 6 → 6 | 1.424 | 489 |
+| 2 | b4000_T0.01, D | 104 → 104 | 106 → 104 | 104 → 104 | **8 → 6** | 6 → 426 | 0,0938 → 0,0938 | 0,5002 → 0,4944 | 0,4979 → 0,4978 | 30,00 → 32,01 | 0/0 → 0/0 | 7 → 6 | 1.443 | 490 |
+| 3 | b10000, C RF | 104 → 104 | 106 → 104 | 104 → 104 | **8 → 6** | 7 → 444 | 0,0938 → 0,0938 | 0,5000 → 0,5027 | 0,4957 → 0,4964 | 30,00 → 32,01 | 4/1 → 0/0 | 6 → 7 | 1.436 | 493 |
+| 4 | b4000_T0.003, C Ridge | 104 → 104 | 104 → 104 | 104 → 104 | **8 → 6** | 9 → 396 | 0,0938 → 0,0938 | 0,5078 → 0,5066 | 0,5025 → 0,5017 | 32,01 → 32,01 | 1/0 → 0/0 | 6 → 6 | 1.501 | 494 |
+
+(#DDT = DU dihitung pada nilai DU masing-masing, mis. seed 1: 7 entri bernilai 8 sebelum, 452 entri bernilai 6 sesudah.)
+
+**S-box final** (seed 1, `results_polish/best_sbox_final.json`, **dipilih manual** dengan
+`python run_polish.py --refinalize --final-seed 1`): NL komponen 104, **NL per-bit 106**
+(per bit: 106, 106, 110, 106, 106, 106, 108, 108), BIC-NL 104, **DU 6 (DAP 0,0234)**, LAP 0,09375,
+SAC 0,50879 (max dev 0,09375), BIC-SAC 0,50265, **SV 30,0114**, **fixed / opposite fixed point 0 / 0**
+(translasi c = 8), derajat aljabar 6 (min komponen; tiap koordinat 7), bijektif ✅.
+
+Alasan pemilihan: menurut kunci leksikografis murni, seed 4 terbaik (entri DDT = 6 paling sedikit: 396 vs 452).
+Seed 1 dipilih karena NL per-bit 106 (definisi paper) dan SV 30,01 lebih baik daripada seed 4 (NL per-bit 104,
+SV 32,01), dengan DU, LAP, NL komponen, dan BIC-NL yang sama. SAC max deviasinya juga lebih kecil (0,094 vs 0,125).
+Harganya: 452 vs 396 entri DDT bernilai 6, dan rata-rata SAC lebih jauh dari 0,5 (0,5088 vs 0,5066).
+
+**Interpretasi jujur:**
+1. **DU 8 → 6 tercapai di kelima seed** (DAP 0,03125 → 0,0234) dengan NL komponen tetap 104. Fixed point dihapus
+   ke 0 / 0 di semua seed.
+2. **LAP tidak membaik** (tetap 0,09375): menurunkan max|W| ke 44 berarti NL komponen 106, yang tidak tercapai.
+3. **Ada harga yang dibayar**: karena DU diprioritaskan, NL per-bit turun 106 → 104 di seed 2 & 3 (SV memburuk
+   30,0 → 32,0). Hanya seed 1 yang NL per-bit-nya naik (104 → 106); karena itu seed 1 dipilih sebagai S-box final.
+4. Perbaikan berhenti cepat: tiap job hanya 4–12 kali memperbaiki best dalam ±1.400 langkah (±490 optimum lokal),
+   jadi anggaran lebih besar kemungkinan hanya memberi perbaikan kecil pada jumlah entri DDT = 6.
+
+## Demo enkripsi — SPN-Sbox (menu 6 & 7)
+
+> **SPN-Sbox adalah cipher DEMONSTRASI** untuk menguji perilaku S-box — bukan cipher standar dan **tidak untuk
+> dipakai di produksi**.
+
+Library standar (pycryptodome, dll.) tidak bisa mengganti S-box, dan AES sendiri memakai MixColumns berbasis
+perkalian GF(2⁸). Karena metode usulan tidak boleh memakai polinomial irreducible, demo memakai cipher SPN
+buatan sendiri (`sbox_cipher.py`) yang **tanpa aritmetika GF(2⁸) sama sekali** — hanya substitusi tabel, XOR,
+rotasi bit, dan permutasi byte. Rencana awal `aes_custom.py` (AES dengan MixColumns) dibatalkan sesuai revisi.
+
+**Struktur** (blok 128 bit, kunci 128 bit, 10 ronde; state 4×4 byte per kolom):
+
+1. Tiap ronde: **AddRoundKey** → **SubBytes** (S-box pilihan) → **ShiftRows** (baris r digeser r posisi) →
+   **difusi linear XOR-rotasi** per kolom: `b_i' = b_i ⊕ rotl8(b_{i+1}, 1) ⊕ rotl8(b_{i+2}, 3)`.
+   Ronde terakhir tanpa difusi, lalu AddRoundKey akhir.
+2. Lapisan difusi = matriks biner 32×32 berank 32 (invertible atas GF(2)); inversnya dihitung dengan eliminasi
+   Gauss biner (hanya XOR baris). Branch number per byte = 4. Semua 64 pasangan rotasi (k1, k2) invertible dengan
+   branch number 4; branch number 5 (MDS) dengan biaya serendah ini butuh perkalian GF(2⁸), jadi tidak dipakai.
+3. **Key schedule**: 44 word 32-bit, `w[i] = w[i-4] ⊕ t`; untuk i kelipatan 4, `t = SubWord(RotWord(w[i-1])) ⊕ (i/4)`
+   — S-box yang sama, konstanta ronde = penghitung biasa.
+4. **Dekripsi**: invers semua lapisan; inverse S-box = tabel balik dari S-box.
+5. **Mode**: ECB dan CBC (IV acak 16 byte, PKCS#7). Tervektorisasi numpy: ECB & dekripsi CBC paralel antar blok;
+   banyak S-box / percobaan diproses sekaligus sebagai "lane".
+6. **Pembanding**: struktur cipher identik, hanya S-box yang diganti — S-box final Mode 2, Mode 2 sebelum pemolesan,
+   random search terbaik, hill-climbing tanpa ML terbaik, AES & S-box44 (berlabel *pembanding berbasis
+   polynomial*), dan S-box identitas (kontrol tanpa substitusi).
+
+**Menu 6 — Demo Teks:** pilih S-box, mode, jumlah ronde, kunci (passphrase → SHA-256 → 16 byte / hex / 16 karakter);
+tampil ciphertext hex & base64 dan hasil dekripsi. Uji avalanche 1 bit plaintext & 1 bit kunci dibandingkan antar
+S-box, untuk ronde 1–6 dan 10.
+
+**Menu 7 — Demo Gambar:** gambar contoh prosedural atau unggahan (resize ≤ 256×256, grayscale/RGB); asli vs ECB vs CBC
+vs dekripsi; histogram, entropi, korelasi piksel H/V/D, NPCR & UACI; perbandingan antar S-box vs jumlah ronde.
+
+**Hasil (S-box final, 10 ronde):**
+
+| Uji | Hasil | Ideal |
+|---|---|---|
+| Avalanche 1 bit plaintext (1.000 percobaan) | 50,02% ± 4,48% | 50% |
+| Avalanche 1 bit kunci (1.000 percobaan) | 50,14% ± 4,36% | 50% |
+| Gambar contoh 256×256 grayscale, CBC: entropi | 7,9968 (asli 6,4153) | 8 |
+| Korelasi piksel H / V / D, CBC | −0,0032 / −0,0050 / −0,0003 (asli 0,985 / 0,985 / 0,975) | 0 |
+| Korelasi piksel H / V / D, ECB | 0,002 / **0,248** / −0,000 | 0 |
+| NPCR / UACI, CBC, piksel pertama diubah | 99,61% / 33,54% | 99,61% / 33,46% |
+| NPCR / UACI, CBC, piksel tengah diubah | 49,64% / 16,61% | — |
+| NPCR / UACI, ECB | 0,02% / 0,01% | — |
+| Waktu enkripsi CBC 256×256 grayscale (2 lane) | ±1,1 s | — |
+
+**Interpretasi jujur:**
+1. **Avalanche & statistik citra tidak membedakan S-box yang layak.** Pada 10 ronde semua S-box (NL 98–112) memberi
+   ≈ 50%. Pada ronde sedikit pun angkanya praktis sama (avalanche plaintext 3 ronde: 28,1–28,3% untuk semua S-box,
+   termasuk random search; kunci 2 ronde: 27,1–27,5%). Hanya S-box identitas yang jelas berbeda (plaintext 2,3% pada
+   10 ronde, karena cipher menjadi linear). Keunggulan NL/DU berpengaruh pada ketahanan terhadap **kriptanalisis
+   linear & diferensial**, yang tidak terlihat dari statistik ini. Demo menunjukkan S-box usulan **berfungsi dengan
+   benar** di dalam cipher, bukan bahwa ia lebih kuat dari S-box lain.
+2. **ECB membocorkan pola** (korelasi vertikal 0,25; perubahan 1 piksel hanya mengubah 1 blok).
+3. **NPCR CBC bergantung posisi piksel yang diubah**: CBC hanya menyebarkan perubahan ke blok *sesudahnya*.
+   Angka ≈ 99,6% hanya didapat bila piksel pertama yang diubah; UI menyediakan pilihan posisi agar ini terlihat.
+
+## Test
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest tests -q            # ±30 detik
+```
+
+| File | Isi |
+|---|---|
+| `tests/test_no_polynomial.py` | **Anti-polynomial**: `ml_permutation.py`, `polish.py`, `run_polish.py`, `sbox_cipher.py` tidak memuat identifier GF(2⁸)/AES (`gf_mul`, `INV_TABLE`, `xtime`, `MixColumns`, `construct_sbox`, …) atau literal `0x11B`/`0x1B`; plus uji perilaku: Mode 2, pemolesan, dan cipher tetap jalan saat semua fungsi GF(2⁸) di `sbox_core` diganti fungsi yang melempar error. `sbox_core.py` dikecualikan karena memang berisi GF(2⁸) untuk Mode 1 & pembanding. |
+| `tests/test_sbox_cipher.py` | Round-trip semua S-box (ECB & CBC, panjang 0–1000 byte, ronde dikurangi), batch = tunggal, difusi rank 32 & invers benar & tabel = definisi, branch number 4, **known-answer test internal** (`tests/kat_sbox_cipher.json`, dibuat dengan `python tests/make_kat.py`), avalanche ≈ 50%. Menggantikan test FIPS-197 (AES tidak dipakai lagi). |
+| `tests/test_polish.py` | Kunci inkremental = evaluasi penuh, syarat NL ≥ 104 terjaga, S-box final bijektif & NL ≥ 104, derajat aljabar. |
+| `tests/test_app.py` | Semua menu (1–7 & Tentang) jalan tanpa error via `streamlit.testing.v1.AppTest`; tombol menu 4, 6, 7 diklik. |

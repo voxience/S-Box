@@ -1,0 +1,14 @@
+75 S-box NL >= 104 tersedia dari ['results', 'results_b10000', 'results_b4000', 'results_b4000_T0.001', 'results_b4000_T0.003', 'results_b4000_T0.01', 'results_b6000']; 5 job, 1800 langkah/job, 8 proses paralel
+[1/5] seed 1 input #3: DU 8→6 (#DU 7→452), max|W| 48→48, fixed 3→3 · 1424 langkah, 489 optimum lokal, 1500s
+[2/5] seed 4 input #4: DU 8→6 (#DU 9→396), max|W| 48→48, fixed 1→1 · 1501 langkah, 494 optimum lokal, 1500s
+[3/5] seed 2 input #0: DU 8→6 (#DU 6→426), max|W| 48→48, fixed 0→0 · 1443 langkah, 490 optimum lokal, 1500s
+[4/5] seed 0 input #5: DU 8→6 (#DU 9→475), max|W| 48→48, fixed 4→3 · 1351 langkah, 440 optimum lokal, 1501s
+[5/5] seed 3 input #1: DU 8→6 (#DU 7→444), max|W| 48→48, fixed 5→5 · 1436 langkah, 493 optimum lokal, 1501s
+
+Selesai dalam 1501s.
+  seed 0: NL_comp=104→104  NL_coord=104→104  BIC-NL=104→104  DU=8→6  LAP=0.09375→0.09375  SAC=0.5029→0.5063  BIC-SAC=0.5082→0.5069  SV=32.01→32.01  fixed_points=4→3  opposite_fixed_points=0→0  alg_degree_min_component=6→7
+  seed 1: NL_comp=104→104  NL_coord=104→106  BIC-NL=104→104  DU=8→6  LAP=0.09375→0.09375  SAC=0.5059→0.5088  BIC-SAC=0.5026→0.5027  SV=32.01→30.01  fixed_points=3→3  opposite_fixed_points=0→0  alg_degree_min_component=6→6
+  seed 2: NL_comp=104→104  NL_coord=106→104  BIC-NL=104→104  DU=8→6  LAP=0.09375→0.09375  SAC=0.5002→0.4944  BIC-SAC=0.4979→0.4978  SV=30→32.01  fixed_points=0→0  opposite_fixed_points=0→0  alg_degree_min_component=7→6
+  seed 3: NL_comp=104→104  NL_coord=106→104  BIC-NL=104→104  DU=8→6  LAP=0.09375→0.09375  SAC=0.5→0.5027  BIC-SAC=0.4957→0.4964  SV=30→32.01  fixed_points=4→4  opposite_fixed_points=1→1  alg_degree_min_component=6→7
+  seed 4: NL_comp=104→104  NL_coord=104→104  BIC-NL=104→104  DU=8→6  LAP=0.09375→0.09375  SAC=0.5078→0.5066  BIC-SAC=0.5025→0.5017  SV=32.01→32.01  fixed_points=1→1  opposite_fixed_points=0→0  alg_degree_min_component=6→6
+S-box final: seed 4 -> NL=104, DU=6, LAP=0.0938
