@@ -11,7 +11,8 @@ Semua angka diambil dari `results/`, `results_b*/`, `results_polish/`, dan pengu
 - **ML ≈ heuristik rancangan manual (D)**; fitur yang buruk (C′) membuat ML gagal → kualitas fitur menentukan.
 - **Pemolesan** (anggaran terpisah): **DU 8 → 6** dan fixed point → 0 di 5/5 seed, NL komponen tetap 104.
 - **NL 104** adalah batas praktis metode ini (anggaran 4.000–10.000 & annealing tidak menembusnya); NL 112 hanya
-  dari konstruksi aljabar GF(2⁸) yang dilarang [REF].
+  dari konstruksi aljabar GF(2⁸) yang dilarang [1, 2]; studi hill climbing terbaru juga menargetkan NL 104
+  dan menyebut NL 106 masih terbuka [7, 8].
 
 ## 2. Konfigurasi
 
@@ -138,7 +139,23 @@ pertama yang diubah.
   difusi invertible & branch number, KAT internal, delta inkremental pemolesan, semua menu (AppTest).
 - S-box final bijektif, NL komponen 104 ≥ 104.
 
-## Placeholder sitasi
+## Daftar pustaka
 
-[REF] — perlu diisi: konstruksi invers GF(2⁸)/AES (NL 112); batas NL permutasi 8-bit; NL tipikal permutasi acak;
-NL 104/106 pada metode heuristik.
+1. K. Nyberg, "Differentially uniform mappings for cryptography," dalam *Advances in Cryptology — EUROCRYPT '93*,
+   LNCS 765, Springer, 1994, hlm. 55–64. doi:10.1007/3-540-48285-7_6
+2. C. Carlet, *Boolean Functions for Cryptography and Coding Theory*. Cambridge University Press, 2021.
+   doi:10.1017/9781108606806
+3. O. S. Rothaus, "On 'bent' functions," *Journal of Combinatorial Theory, Series A*, vol. 20, no. 3, hlm. 300–305,
+   1976. doi:10.1016/0097-3165(76)90024-8
+4. W. Millan, "How to improve the nonlinearity of bijective S-boxes," dalam *Information Security and Privacy —
+   ACISP 1998*, LNCS 1438, Springer, 1998. doi:10.1007/BFb0053732
+5. J. A. Clark, J. L. Jacob, S. Stepney, "The design of S-boxes by simulated annealing," *New Generation Computing*,
+   vol. 23, no. 3, hlm. 219–231, 2005. doi:10.1007/BF03037656
+6. G. Ivanov, N. Nikolov, S. Nikova, "Reversed genetic algorithms for generation of bijective s-boxes with good
+   cryptographic properties," *Cryptography and Communications*, vol. 8, no. 2, hlm. 247–276, 2016.
+   doi:10.1007/s12095-015-0170-5
+7. A. Kuznetsov, E. Frontoni, L. Romeo, N. Poluyanenko, dkk., "Optimizing hill climbing algorithm for S-boxes
+   generation," *Electronics*, vol. 12, no. 10, art. 2338, 2023. doi:10.3390/electronics12102338
+8. O. Kuznetsov, N. Poluyanenko, E. Frontoni, S. Kandiy, M. Karpinski, R. Shevchuk, "Enhancing cryptographic
+   primitives through dynamic cost function optimization in heuristic search," *Electronics*, vol. 13, no. 10,
+   art. 1825, 2024. doi:10.3390/electronics13101825

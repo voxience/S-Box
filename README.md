@@ -239,15 +239,20 @@ invertible mana pun (termasuk Mode 1). Kelompok kedua adalah hasil pencarian mur
 
 ### Batas teoretis & literatur
 
-- **NL 112** untuk S-box 8×8 bijektif hanya diketahui dari **konstruksi aljabar** — fungsi invers di GF(2⁸)
-  (seperti AES) [REF]. Konstruksi itu memakai polinomial irreducible, yang **dilarang** untuk metode usulan di tugas ini.
-- Batas atas NL fungsi Boolean 8-variabel adalah 120 (fungsi bent, tidak seimbang sehingga tidak bisa menjadi
-  komponen permutasi); untuk permutasi 8-bit belum diketahui ada yang melebihi 112 [REF].
-- **Permutasi acak** jarang ber-NL > 98 [REF] — sesuai hasil random search (98 di semua seed).
-- **Metode heuristik** pada ruang permutasi (hill-climbing, simulated annealing, algoritma genetik, dll.) umumnya
-  menargetkan / melaporkan **NL 104** [REF]; NL 106 jarang dan butuh pencarian jauh lebih mahal [REF].
+- **NL 112** (bersama DU 4) untuk S-box 8×8 bijektif dicapai oleh **fungsi invers di GF(2⁸)**, seperti pada AES
+  [1, 2]; NL yang lebih tinggi untuk permutasi 8-bit belum diketahui [2]. Konstruksi itu memakai polinomial
+  irreducible, yang **dilarang** untuk metode usulan di tugas ini.
+- Batas atas NL fungsi Boolean 8-variabel adalah 2⁷ − 2³ = 120, yang hanya dicapai **fungsi bent** [3]. Fungsi bent
+  tidak seimbang, sehingga tidak bisa menjadi fungsi komponen sebuah permutasi [2, 3].
+- **Permutasi acak** sulit menghasilkan NL tinggi; karena itulah metode perbaikan seperti swap output
+  dikembangkan [4]. Di eksperimen ini, dari 30.000 permutasi acak (random search, 5 seed × 6.000) tidak ada yang
+  melebihi NL komponen 98.
+- **Pencarian heuristik** pada ruang permutasi sudah lama dipakai: simulated annealing [5], algoritma genetik [6],
+  dan hill climbing [7, 8]. Studi hill climbing terbaru menjadikan **NL 104** sebagai target untuk S-box bijektif
+  8-bit [7, 8] dan menyebut NL 106 dengan pendekatan ini masih masalah terbuka [8].
 
-*[REF] = sitasi yang perlu diisi.*
+Nomor dalam kurung siku merujuk ke [Daftar pustaka](#daftar-pustaka).
+
 
 ## Mode 2 — Tahap pemolesan (post-processing)
 
@@ -385,3 +390,26 @@ python -m pytest tests -q            # ±30 detik
 | `tests/test_sbox_cipher.py` | Round-trip semua S-box (ECB & CBC, panjang 0–1000 byte, ronde dikurangi), batch = tunggal, difusi rank 32 & invers benar & tabel = definisi, branch number 4, **known-answer test internal** (`tests/kat_sbox_cipher.json`, dibuat dengan `python tests/make_kat.py`), avalanche ≈ 50%. Menggantikan test FIPS-197 (AES tidak dipakai lagi). |
 | `tests/test_polish.py` | Kunci inkremental = evaluasi penuh, syarat NL ≥ 104 terjaga, S-box final bijektif & NL ≥ 104, derajat aljabar. |
 | `tests/test_app.py` | Semua menu (1–7 & Tentang) jalan tanpa error via `streamlit.testing.v1.AppTest`; tombol menu 4, 6, 7 diklik. |
+
+## Daftar pustaka
+
+Jurnal acuan Mode 1: Alamsyah dkk. (2025), lihat bagian atas README.
+
+1. K. Nyberg, "Differentially uniform mappings for cryptography," dalam *Advances in Cryptology — EUROCRYPT '93*,
+   LNCS 765, Springer, 1994, hlm. 55–64. doi:10.1007/3-540-48285-7_6
+2. C. Carlet, *Boolean Functions for Cryptography and Coding Theory*. Cambridge University Press, 2021.
+   doi:10.1017/9781108606806
+3. O. S. Rothaus, "On 'bent' functions," *Journal of Combinatorial Theory, Series A*, vol. 20, no. 3, hlm. 300–305,
+   1976. doi:10.1016/0097-3165(76)90024-8
+4. W. Millan, "How to improve the nonlinearity of bijective S-boxes," dalam *Information Security and Privacy —
+   ACISP 1998*, LNCS 1438, Springer, 1998. doi:10.1007/BFb0053732
+5. J. A. Clark, J. L. Jacob, S. Stepney, "The design of S-boxes by simulated annealing," *New Generation Computing*,
+   vol. 23, no. 3, hlm. 219–231, 2005. doi:10.1007/BF03037656
+6. G. Ivanov, N. Nikolov, S. Nikova, "Reversed genetic algorithms for generation of bijective s-boxes with good
+   cryptographic properties," *Cryptography and Communications*, vol. 8, no. 2, hlm. 247–276, 2016.
+   doi:10.1007/s12095-015-0170-5
+7. A. Kuznetsov, E. Frontoni, L. Romeo, N. Poluyanenko, dkk., "Optimizing hill climbing algorithm for S-boxes
+   generation," *Electronics*, vol. 12, no. 10, art. 2338, 2023. doi:10.3390/electronics12102338
+8. O. Kuznetsov, N. Poluyanenko, E. Frontoni, S. Kandiy, M. Karpinski, R. Shevchuk, "Enhancing cryptographic
+   primitives through dynamic cost function optimization in heuristic search," *Electronics*, vol. 13, no. 10,
+   art. 1825, 2024. doi:10.3390/electronics13101825
