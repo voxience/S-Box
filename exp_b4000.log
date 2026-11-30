@@ -1,0 +1,56 @@
+35 run × 4000 evaluasi exact, 8 proses paralel
+[  1/35] seed 0 A. Random search                                        NL=98 DU=10 LAP=0.1172 (21s)
+[  2/35] seed 0 B. Hill-climbing tanpa ML                               NL=102 DU=8 LAP=0.1016 (22s)
+[  3/35] seed 1 A. Random search                                        NL=98 DU=10 LAP=0.1172 (23s)
+[  4/35] seed 1 B. Hill-climbing tanpa ML                               NL=102 DU=8 LAP=0.1016 (31s)
+[  5/35] seed 0 C'. Hill-climbing + ML (KNN, fitur koordinat saja)      NL=102 DU=8 LAP=0.1016 (63s)
+[  6/35] seed 0 D. Penyaringan heuristik (tanpa ML)                     NL=104 DU=8 LAP=0.0938 (71s)
+[  7/35] seed 1 D. Penyaringan heuristik (tanpa ML)                     NL=104 DU=8 LAP=0.0938 (78s)
+[  8/35] seed 0 C. Hill-climbing + ML (Ridge Regression)                NL=104 DU=8 LAP=0.0938 (105s)
+[  9/35] seed 0 C. Hill-climbing + ML (KNN)                             NL=104 DU=8 LAP=0.0938 (111s)
+[ 10/35] seed 2 A. Random search                                        NL=98 DU=10 LAP=0.1172 (15s)
+[ 11/35] seed 2 B. Hill-climbing tanpa ML                               NL=102 DU=8 LAP=0.1016 (15s)
+[ 12/35] seed 1 C'. Hill-climbing + ML (KNN, fitur koordinat saja)      NL=102 DU=8 LAP=0.1016 (62s)
+[ 13/35] seed 1 C. Hill-climbing + ML (Ridge Regression)                NL=104 DU=8 LAP=0.0938 (109s)
+[ 14/35] seed 0 C. Hill-climbing + ML (Random Forest)                   NL=104 DU=8 LAP=0.0938 (175s)
+[ 15/35] seed 1 C. Hill-climbing + ML (KNN)                             NL=104 DU=8 LAP=0.0938 (158s)
+[ 16/35] seed 3 A. Random search                                        NL=98 DU=12 LAP=0.1172 (17s)
+[ 17/35] seed 2 D. Penyaringan heuristik (tanpa ML)                     NL=104 DU=8 LAP=0.0938 (85s)
+[ 18/35] seed 3 B. Hill-climbing tanpa ML                               NL=102 DU=8 LAP=0.1016 (31s)
+[ 19/35] seed 2 C. Hill-climbing + ML (Ridge Regression)                NL=104 DU=8 LAP=0.0938 (82s)
+[ 20/35] seed 2 C. Hill-climbing + ML (KNN)                             NL=104 DU=8 LAP=0.0938 (116s)
+[ 21/35] seed 2 C'. Hill-climbing + ML (KNN, fitur koordinat saja)      NL=102 DU=8 LAP=0.1016 (66s)
+[ 22/35] seed 4 A. Random search                                        NL=98 DU=10 LAP=0.1172 (18s)
+[ 23/35] seed 4 B. Hill-climbing tanpa ML                               NL=102 DU=10 LAP=0.1016 (18s)
+[ 24/35] seed 3 D. Penyaringan heuristik (tanpa ML)                     NL=104 DU=8 LAP=0.0938 (93s)
+[ 25/35] seed 3 C'. Hill-climbing + ML (KNN, fitur koordinat saja)      NL=102 DU=10 LAP=0.1016 (57s)
+[ 26/35] seed 2 C. Hill-climbing + ML (Random Forest)                   NL=104 DU=8 LAP=0.0938 (178s)
+[ 27/35] seed 3 C. Hill-climbing + ML (Ridge Regression)                NL=104 DU=8 LAP=0.0938 (87s)
+[ 28/35] seed 1 C. Hill-climbing + ML (Random Forest)                   NL=104 DU=8 LAP=0.0938 (258s)
+[ 29/35] seed 3 C. Hill-climbing + ML (KNN)                             NL=102 DU=8 LAP=0.1016 (155s)
+[ 30/35] seed 4 D. Penyaringan heuristik (tanpa ML)                     NL=104 DU=8 LAP=0.0938 (79s)
+[ 31/35] seed 4 C. Hill-climbing + ML (Ridge Regression)                NL=104 DU=8 LAP=0.0938 (81s)
+[ 32/35] seed 4 C. Hill-climbing + ML (KNN)                             NL=104 DU=8 LAP=0.0938 (94s)
+[ 33/35] seed 3 C. Hill-climbing + ML (Random Forest)                   NL=104 DU=8 LAP=0.0938 (167s)
+[ 34/35] seed 4 C'. Hill-climbing + ML (KNN, fitur koordinat saja)      NL=102 DU=10 LAP=0.1016 (81s)
+[ 35/35] seed 4 C. Hill-climbing + ML (Random Forest)                   NL=104 DU=8 LAP=0.0938 (142s)
+
+Selesai dalam 437s. Ringkasan (rata-rata ± std atas 5 seed):
+  A. Random search                                           NL=98.0±0.0 (maks 98)  DU=10.4  LAP=0.1172  Spearman=nan
+  B. Hill-climbing tanpa ML                                  NL=102.0±0.0 (maks 102)  DU=8.4  LAP=0.1016  Spearman=nan
+  C'. Hill-climbing + ML (KNN, fitur koordinat saja)         NL=102.0±0.0 (maks 102)  DU=8.8  LAP=0.1016  Spearman=0.01
+  C. Hill-climbing + ML (KNN)                                NL=103.6±0.8 (maks 104)  DU=8.0  LAP=0.0953  Spearman=0.81
+  C. Hill-climbing + ML (Random Forest)                      NL=104.0±0.0 (maks 104)  DU=8.0  LAP=0.0938  Spearman=0.83
+  C. Hill-climbing + ML (Ridge Regression)                   NL=104.0±0.0 (maks 104)  DU=8.0  LAP=0.0938  Spearman=0.97
+  D. Penyaringan heuristik (tanpa ML)                        NL=104.0±0.0 (maks 104)  DU=8.0  LAP=0.0938  Spearman=nan
+  Mann–Whitney C'. Hill-climbing + ML (KNN, fitur koordinat saja) vs B      NL_comp  p=1.0000
+  Mann–Whitney C'. Hill-climbing + ML (KNN, fitur koordinat saja) vs B      cost     p=0.0476
+  Mann–Whitney C. Hill-climbing + ML (KNN) vs B                             NL_comp  p=0.0100
+  Mann–Whitney C. Hill-climbing + ML (KNN) vs B                             cost     p=0.0040
+  Mann–Whitney C. Hill-climbing + ML (Random Forest) vs B                   NL_comp  p=0.0020
+  Mann–Whitney C. Hill-climbing + ML (Random Forest) vs B                   cost     p=0.0040
+  Mann–Whitney C. Hill-climbing + ML (Ridge Regression) vs B                NL_comp  p=0.0020
+  Mann–Whitney C. Hill-climbing + ML (Ridge Regression) vs B                cost     p=0.0040
+  Mann–Whitney D. Penyaringan heuristik (tanpa ML) vs B                     NL_comp  p=0.0020
+  Mann–Whitney D. Penyaringan heuristik (tanpa ML) vs B                     cost     p=0.0040
+S-box terbaik: C. Hill-climbing + ML (Random Forest) seed 0 -> NL=104, DU=8, LAP=0.0938

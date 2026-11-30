@@ -1,0 +1,26 @@
+15 run × 4000 evaluasi exact, 8 proses paralel
+[  1/15] seed 1 B. Hill-climbing tanpa ML                               NL=100 DU=8 LAP=0.1094 (16s)
+[  2/15] seed 0 B. Hill-climbing tanpa ML                               NL=102 DU=8 LAP=0.1016 (16s)
+[  3/15] seed 3 B. Hill-climbing tanpa ML                               NL=100 DU=8 LAP=0.1094 (13s)
+[  4/15] seed 2 B. Hill-climbing tanpa ML                               NL=102 DU=10 LAP=0.1016 (31s)
+[  5/15] seed 2 D. Penyaringan heuristik (tanpa ML)                     NL=104 DU=8 LAP=0.0938 (70s)
+[  6/15] seed 0 D. Penyaringan heuristik (tanpa ML)                     NL=102 DU=8 LAP=0.1016 (78s)
+[  7/15] seed 1 D. Penyaringan heuristik (tanpa ML)                     NL=104 DU=8 LAP=0.0938 (86s)
+[  8/15] seed 4 B. Hill-climbing tanpa ML                               NL=100 DU=8 LAP=0.1094 (17s)
+[  9/15] seed 0 C. Hill-climbing + ML (Ridge Regression)                NL=104 DU=8 LAP=0.0938 (89s)
+[ 10/15] seed 3 D. Penyaringan heuristik (tanpa ML)                     NL=104 DU=8 LAP=0.0938 (75s)
+[ 11/15] seed 1 C. Hill-climbing + ML (Ridge Regression)                NL=104 DU=8 LAP=0.0938 (105s)
+[ 12/15] seed 2 C. Hill-climbing + ML (Ridge Regression)                NL=104 DU=8 LAP=0.0938 (104s)
+[ 13/15] seed 3 C. Hill-climbing + ML (Ridge Regression)                NL=104 DU=8 LAP=0.0938 (96s)
+[ 14/15] seed 4 C. Hill-climbing + ML (Ridge Regression)                NL=104 DU=8 LAP=0.0938 (61s)
+[ 15/15] seed 4 D. Penyaringan heuristik (tanpa ML)                     NL=104 DU=10 LAP=0.0938 (70s)
+
+Selesai dalam 149s. Ringkasan (rata-rata ± std atas 5 seed):
+  B. Hill-climbing tanpa ML                                  NL=100.8±1.0 (maks 102)  DU=8.4  LAP=0.1062  Spearman=nan
+  C. Hill-climbing + ML (Ridge Regression)                   NL=104.0±0.0 (maks 104)  DU=8.0  LAP=0.0938  Spearman=0.96
+  D. Penyaringan heuristik (tanpa ML)                        NL=103.6±0.8 (maks 104)  DU=8.4  LAP=0.0953  Spearman=nan
+  Mann–Whitney C. Hill-climbing + ML (Ridge Regression) vs B                NL_comp  p=0.0033
+  Mann–Whitney C. Hill-climbing + ML (Ridge Regression) vs B                cost     p=0.0040
+  Mann–Whitney D. Penyaringan heuristik (tanpa ML) vs B                     NL_comp  p=0.0075
+  Mann–Whitney D. Penyaringan heuristik (tanpa ML) vs B                     cost     p=0.0040
+S-box terbaik: C. Hill-climbing + ML (Ridge Regression) seed 2 -> NL=104, DU=8, LAP=0.0938
